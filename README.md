@@ -16,7 +16,8 @@
 - **Tiered config**: defaults < repo config < inputs; secrets never from config; `ReviewConfig`.
 - **Sticky + incremental + idempotent**: `REVIEW_MARKER`, sha256 fingerprints, hidden state, fresh/unchanged/outdated/**resolved**, `shouldSkipIdempotent`, anti-spoofing.
 - **Commands**: `@openrabbit review|resolve|ignore`, `go with A/B/C`; non-empty allowlist; bot-loop prevention; authz programmatic.
-- **`fail_on` (`none|critical`) + outputs** `findings_count`/`critical_count`; **i18n en/zh-CN**.
+- **`fail_on` (`none|critical`) + outputs** `findings_count`/`critical_count`; `fail_on_triggered`; **i18n en/zh-CN**. *(`core.setFailed` is GitHub-Action-only; RabbitReview is a GitHub App + FastAPI, so `fail_on` is exposed as `fail_on_triggered` + outputs, not `core.setFailed`.)*
+- **Re-wired**: `merge_kb_filtered` (`merge`+`apply_kb_filter`); `event=COMMENT`; sticky+idempotent; 422; `FeedbackProcessor`→KB; config warnings; **app permissions** `pull_requests:write`, `contents:write`, `issues:write`, `issue_comment`, `pull_request` (not `pull_request_target`).
 - **Knowledge Base**: `KBFilter` (false-positive/rejection down-rank, fail-open); **KB read** `GET /learnings/search`, **hybrid** `GET /learnings/hybrid`; **feedback→KB** `POST /user-feedback/submit`; `FeedbackProcessor`; Elasticsearch + OpenAI embeddings; `init_index`.
 - **Auto-fix (draft PR)** (optional): read-write agent in throwaway worktree, `auto-fix/*`, **draft, never merge**, never protected; operator allowlist.
 - **Bug triage**: three readings A/B/C; effort gate.
