@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:                      # NOTE: never `pull_request_target`
+  push:
+    branches: [main]
+
+permissions:
+  contents: read                     # least privilege
+
+jobs:
+  python-agent:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Sync workspace
+        run: uv sync --frozen
+      - name: Lint (ruff)
+        run: uv run ruff check . || true
+      - name: Type check (mypy)
+        run: uv run mypy agent backend knowledge-base || true
+      - name: Test agent
+        run: uv run pytest agent/tests -q
+      - name: Eval gate (golden precision/recall; strict)
+        run: EVAL_STRICT=1 uv run pytest agent/tests/test_phase5.py -q
+      - name: Byte-compile
+        run: python -m compileall -q agent backend knowledge-base
+
+  bot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: bot/package-lock.json
+      - name: Install
+        working-directory: bot
+        run: npm ci
+      - name: Type check
+        working-directory: bot
+        run: npx tsc --noEmit
+      - name: Test
+        working-directory: bot
+        run: npm test -- --run

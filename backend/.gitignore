@@ -1,0 +1,9 @@
+*__pycache__
+*.pyc
+.env
+instance/
+.venv/
+.vscode/
+.DS_Store
+
+*/cloned_repos/

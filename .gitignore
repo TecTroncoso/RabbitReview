@@ -1,0 +1,23 @@
+.cursor
+*__pycache__
+*.env
+*.venv
+temp/
+/temp
+/sample
+test.txt
+
+# macOS
+.DS_Store
+**/.DS_Store
+
+# Test files
+*.db
+bot/test-output/
+comment-test.log
+
+# IDE
+.vscode/
+.idea/
+
+node_modules

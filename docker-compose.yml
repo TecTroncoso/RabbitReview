@@ -1,0 +1,142 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    container_name: open-rabbit-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - ./agent:/app/agent
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - open-rabbit-network
+
+
+  bot:
+    build:
+      context: ./bot
+      dockerfile: ../docker/bot.Dockerfile
+    container_name: open-rabbit-bot
+    restart: unless-stopped
+    env_file:
+      - ./bot/.env
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - open-rabbit-network
+
+  knowledge-base:
+    build:
+      context: .
+      dockerfile: docker/knowledge-base.Dockerfile
+    container_name: open-rabbit-knowledge-base
+    restart: unless-stopped
+    env_file:
+      - ./knowledge-base/.env
+    ports:
+      - "8001:8001"
+    depends_on:
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - open-rabbit-network
+
+  knowledge-base-worker:
+    build:
+      context: .
+      dockerfile: docker/knowledge-base.Dockerfile
+    container_name: open-rabbit-knowledge-base-worker
+    restart: unless-stopped
+    env_file:
+      - ./knowledge-base/.env
+    command: ["uv", "run", "celery", "-A", "knowledge_base.celery_app", "worker", "--loglevel=info"]
+    depends_on:
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - open-rabbit-network
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: open-rabbit-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-openrabbit}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-openrabbit}
+      POSTGRES_DB: ${POSTGRES_DB:-openrabbit}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-openrabbit}"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - open-rabbit-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: open-rabbit-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - open-rabbit-network
+
+  elasticsearch:
+    image: elasticsearch:8.16.0
+    container_name: open-rabbit-elasticsearch
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - open-rabbit-network
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  elasticsearch_data:
+    driver: local
+
+networks:
+  open-rabbit-network:
+    driver: bridge
