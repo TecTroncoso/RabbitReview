@@ -7,6 +7,7 @@ KB outages never break the caller. Markers like `[correction]` / `[false_positiv
 are preserved so `KBFilter` can down-rank previously rejected suggestions.
 """
 
+import os
 from typing import Any, Dict
 
 from fastapi import APIRouter
@@ -51,7 +52,33 @@ def _learning_from_feedback(fb: Dict[str, Any]) -> Dict[str, Any]:
 @router.post("/submit")
 async def submit_user_feedback(feedback: Dict[str, Any]) -> Dict[str, Any]:
     """Accept bot feedback and store a KB learning. Never 5xx on KB failure."""
-    payload = _learning_from_feedback(feedback or {})
+    fb = feedback or {}
+    payload = _learning_from_feedback(fb)
+
+    # Phase E (4.4): use `FeedbackProcessor` to extract a STRUCTURED learning.
+    # `use_mock` when no LLM key; falls back to our composed payload.
+    try:
+        import asyncio
+        from agent.subagents.feedback_agent import FeedbackProcessor
+        use_mock = not (os.getenv("OPENAI_API_KEY") or os.getenv("ANTHROPIC_API_KEY") or os.getenv("LLM_API_KEY"))
+        processor = FeedbackProcessor(use_mock=use_mock)
+        extracted = await asyncio.to_thread(
+            processor.process_feedback,
+            ai_comment=fb.get("ai_comment", "") or "",
+            feedback_type=fb.get("feedback_type", "reply") or "reply",
+            user_feedback=fb.get("user_feedback") or fb.get("feedback"),
+            reaction_type=fb.get("reaction_type") or fb.get("reaction"),
+            file_path=fb.get("file_path"),
+            owner=fb.get("owner", "") or "",
+            repo=fb.get("repo", "") or "",
+        )
+        if isinstance(extracted, dict) and extracted.get("should_create_learning") and extracted.get("learning"):
+            payload["learning"] = extracted["learning"]
+            if extracted.get("learnt_from"):
+                payload["learnt_from"] = extracted["learnt_from"]
+    except Exception as e:
+        logger.warning(f"FeedbackProcessor failed, using composed learning (fail-open): {e}")
+
     try:
         kb = KBClient()
         task_id = await kb.add_learning(**payload)
@@ -59,7 +86,7 @@ async def submit_user_feedback(feedback: Dict[str, Any]) -> Dict[str, Any]:
             await kb.close()
         except Exception:
             pass
-        return {"success": True, "id": task_id, **{"received": list((feedback or {}).keys())}}
+        return {"success": True, "id": task_id, "received": list(fb.keys())}
     except Exception as e:
         logger.warning(f"KB add_learning failed (fail-open): {e}")
         return {"success": False, "id": None, "error": "kb_unavailable"}

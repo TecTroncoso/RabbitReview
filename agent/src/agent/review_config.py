@@ -103,6 +103,9 @@ def merge_config(*layers: Dict[str, Any]) -> ReviewConfig:
             data[key] = _coerce_value(key, value)
     cfg = replace(DEFAULT_CONFIG, **data)
     _validate(cfg)
+    if warnings:
+        import logging
+        logging.getLogger("agent.review_config").warning("config warnings: %s", warnings)
     return cfg
 
 

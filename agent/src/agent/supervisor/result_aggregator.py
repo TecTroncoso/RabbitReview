@@ -267,6 +267,44 @@ class ResultAggregator:
         return existing_output
 
 
+    async def merge_kb_filtered(
+        self,
+        parser_result: Optional[AgentResult] = None,
+        review_result: Optional[AgentResult] = None,
+        test_result: Optional[AgentResult] = None,
+        kb_context: Optional[KBContext] = None,
+        intent: Optional[UserIntent] = None,
+        *,
+        owner: str = "",
+        repo: str = "",
+        apply_kb: bool = True,
+    ) -> SupervisorOutput:
+        """
+        `merge` + `apply_kb_filter`. Awaitable; for async callers (`_node_aggregate`).
+        Fail-open on KB error.
+        """
+        output = self.merge(
+            parser_result=parser_result,
+            review_result=review_result,
+            test_result=test_result,
+            kb_context=kb_context,
+            intent=intent,
+        )
+        if not apply_kb:
+            return output
+        try:
+            from ..env import kb_enabled
+            if kb_enabled(default=False) and output.review_output and getattr(output.review_output, "issues", None):
+                from .kb_filter import apply_kb_filter
+                filtered = await apply_kb_filter(output.review_output.issues, owner=owner, repo=repo)
+                output.review_output.issues = filtered
+                output.review_output._recalculate_stats()
+                output.truncation_note = (output.truncation_note + "; " if output.truncation_note else "") + "KB filter applied"
+        except Exception:
+            pass  # fail-open
+        return output
+
+
 def _collect_changed_paths(parser_output, review_output) -> List[str]:
     """Gather changed file paths for server-derived risk tiering."""
     paths: List[str] = []

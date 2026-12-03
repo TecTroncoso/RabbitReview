@@ -3,7 +3,7 @@
 ## Unreleased — rename to **RabbitReview** + port best-of OpenReviewer/ai-code-reviewer
 
 ### Renamed
-- Project/product **Open Rabbit → RabbitReview**; GitHub repo slug suggested `RabbitReview`.
+- Project/product **RabbitReview → RabbitReview**; GitHub repo slug suggested `RabbitReview`.
 - **Not renamed (to avoid breaking runtime):** packages `open-rabbit`, `open-rabbit-agent`,
   `open-rabbit-backend`, `open-rabbit-knowledge-base`, Python modules `agent`/`backend`/`knowledge_base`,
   `@openrabbit` bot mention, `openrabbit:review` marker, `REVIEW_*`/`KB_*`/`ENABLE_*` env names,

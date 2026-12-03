@@ -34,7 +34,7 @@
 
 ## Architecture
 
-Open Rabbit uses a multi-agent architecture for comprehensive code review:
+RabbitReview uses a multi-agent architecture for comprehensive code review:
 
 ![Cloud Architecture](public/code-rabbit%20architecture.jpeg)
 
@@ -169,7 +169,7 @@ sequenceDiagram
 
 ### Feedback Learning Sequence
 
-When users react to review comments, Open Rabbit learns from the feedback:
+When users react to review comments, RabbitReview learns from the feedback:
 
 ```mermaid
 sequenceDiagram
@@ -214,7 +214,7 @@ sequenceDiagram
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/JagjeevanAK/RabbitReview.git
+git clone https://github.com/TecTroncoso/RabbitReview.git
 cd RabbitReview
 ```
 
@@ -319,7 +319,7 @@ LANGFUSE_ENABLED=true
 
 ### Automatic Reviews
 
-Open Rabbit automatically reviews PRs when:
+RabbitReview automatically reviews PRs when:
 - A new PR is opened
 - New commits are pushed to a PR
 
@@ -339,7 +339,7 @@ Comment on an issue with:
 
 ### Feedback Loop
 
-React to review comments to help Open Rabbit learn:
+React to review comments to help RabbitReview learn:
 - 👍 Helpful suggestion
 - 👎 Not helpful / false positive
 - Reply with corrections for the AI to learn from
@@ -367,7 +367,7 @@ React to review comments to help Open Rabbit learn:
 ## Project Structure
 
 ```
-open-rabbit/
+RabbitReview/
 ├── backend/                 # FastAPI backend server
 │   ├── agent/              # Multi-agent system
 │   │   ├── supervisor/     # Orchestration layer

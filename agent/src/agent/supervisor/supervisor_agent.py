@@ -754,42 +754,28 @@ class SupervisorAgent:
         kb_context = KBContext.from_dict(state.get("kb_context", {})) if state.get("kb_context") else None
         intent = UserIntent.from_dict(state.get("intent", {})) if state.get("intent") else None
         
-        final_output = self.aggregator.merge(
-            parser_result=parser_result,
-            review_result=review_result,
-            test_result=test_result,
-            kb_context=kb_context,
-            intent=intent,
-        )
-        
-        # Phase 4.4 / 1.7: apply KBFilter to remove previously-rejected/false-positive
-        # suggestions using per-repo learnings. Fail-open; only when KB enabled.
+        # `req` for owner/repo (used by `merge_kb_filtered` for KB repo filtering)
+        req = state.get("request") or {}
+        # Phase 4.4 / 1.7: merge + apply_kb_filter (`merge_kb_filtered`), fail-open.
         try:
-            from ..env import kb_enabled
-            if (
-                kb_enabled(default=False)
-                and final_output.review_output
-                and getattr(final_output.review_output, "issues", None)
-            ):
-                from .kb_filter import apply_kb_filter
-                owner_repo = ""
-                req = state.get("request") or {}
-                repo_url = req.get("repo_url") or ""
-                repo_name = req.get("repo") or ""
-                owner_name = req.get("owner") or ""
-                filtered = await apply_kb_filter(
-                    final_output.review_output.issues,
-                    owner=owner_name or repo_url,
-                    repo=repo_name or repo_url,
-                )
-                final_output.review_output.issues = filtered
-                final_output.review_output._recalculate_stats()
-                final_output.truncation_note = (
-                    (final_output.truncation_note + "; " if final_output.truncation_note else "")
-                    + "KB filter applied"
-                )
+            final_output = await self.aggregator.merge_kb_filtered(
+                parser_result=parser_result,
+                review_result=review_result,
+                test_result=test_result,
+                kb_context=kb_context,
+                intent=intent,
+                owner=(req.get("owner") or req.get("repo_url") or ""),
+                repo=(req.get("repo") or req.get("repo_url") or ""),
+            )
         except Exception as e:
-            logger.warning(f"KB filter failed (fail-open, keeping issues): {e}")
+            logger.warning(f"merge_kb_filtered failed (fail-open, falling back to merge): {e}")
+            final_output = self.aggregator.merge(
+                parser_result=parser_result,
+                review_result=review_result,
+                test_result=test_result,
+                kb_context=kb_context,
+                intent=intent,
+            )
 
         final_output.session_id = state.get("session_id")
         final_output.started_at = state.get("started_at")
